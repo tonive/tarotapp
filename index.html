@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Mystic Gesture Tarot — 3D 手势交互塔罗牌</title>
+    <link rel="stylesheet" href="./src/styles/main.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 顶部栏 -->
+      <header class="top-bar">
+        <div class="brand">
+          <span class="brand-sigil">✦</span>
+          <div>
+            <h1>Mystic Gesture Tarot</h1>
+            <p class="subtitle">3D 手势交互塔罗牌 · 本地 AI 视觉占卜</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="btn-toggle-camera" class="btn btn-primary" type="button">
+            启动摄像头
+          </button>
+          <button id="btn-toggle-fallback" class="btn btn-secondary" type="button">
+            鼠标/触控降级模式
+          </button>
+          <button id="btn-toggle-debug" class="btn btn-ghost" type="button">
+            显示遥测面板
+          </button>
+          <button id="btn-unlock-state" class="btn btn-ghost" type="button" title="重置牌堆与状态">
+            重置状态
+          </button>
+        </div>
+      </header>
+
+      <!-- 主内容区 -->
+      <main id="workspace" class="workspace debug-collapsed">
+        <!-- 主舞台：Three.js 3D 场景 + HUD + 摄像头画中画 + 解读浮窗 -->
+        <section class="stage-panel">
+          <div id="camera-stage" class="camera-stage">
+            <!-- Three.js WebGLRenderer Canvas 会自动挂载在这里 -->
+
+            <!-- 降级模式交互指示层（透明，不遮挡 3D 场景） -->
+            <div id="fallback-stage" class="fallback-stage hidden">
+              <div class="fallback-reticle" id="fallback-reticle"></div>
+              <div class="fallback-hint">
+                <span>降级模式：移动指针操控 3D 光标 / 隔空控牌 · 按 <kbd>1</kbd>-<kbd>5</kbd> 或点击下方手势</span>
+              </div>
+            </div>
+
+            <!-- 摄像头画中画 (PiP) + 2D 骨架叠加 -->
+            <div id="camera-pip" class="camera-pip hidden">
+              <video
+                id="webcam-video"
+                playsinline
+                muted
+                autoplay
+                webkit-playsinline
+              ></video>
+              <canvas id="landmark-canvas"></canvas>
+              <span class="pip-label">手势追踪预览</span>
+            </div>
+
+            <!-- 占卜解读磨砂浮窗 (INTERPRET 状态弹出) -->
+            <aside id="reading-panel" class="reading-panel hidden">
+              <div class="reading-header">
+                <div class="reading-badge-group">
+                  <span id="reading-numeral" class="reading-numeral">0</span>
+                  <span id="reading-element" class="reading-element">风元素</span>
+                </div>
+                <span id="reading-orientation" class="reading-orientation upright">正位</span>
+              </div>
+              <h2 id="reading-title-zh" class="reading-title-zh">愚者</h2>
+              <p id="reading-title-en" class="reading-title-en">THE FOOL</p>
+              <div class="reading-divider"></div>
+              <div class="reading-scroll">
+                <p class="reading-kw-label">✦ 核心关键词</p>
+                <p id="reading-keywords" class="reading-keywords">新的开始 · 自由 · 无限潜能</p>
+                <p class="reading-kw-label">✦ 牌义启示</p>
+                <p id="reading-meaning" class="reading-meaning"></p>
+                <p class="reading-kw-label">✦ 行动指引</p>
+                <p id="reading-advice" class="reading-advice"></p>
+              </div>
+              <div class="reading-actions">
+                <button id="btn-reading-close" class="btn btn-primary" type="button">
+                  收起并继续占卜
+                </button>
+              </div>
+            </aside>
+
+            <!-- 启动引导 / 加载 / 错误覆盖层 -->
+            <div id="stage-overlay" class="stage-overlay">
+              <div class="overlay-card">
+                <div class="sigil-ring">✧</div>
+                <h2 id="overlay-title">开启 3D 手势塔罗占卜</h2>
+                <p id="overlay-message">
+                  启动摄像头以双手隔空洗牌、分牌、控牌与翻牌解读；或直接进入「鼠标/触控降级模式」体验完整 3D 交互。
+                </p>
+                <div class="overlay-actions">
+                  <button id="btn-overlay-camera" class="btn btn-primary" type="button">
+                    启动摄像头
+                  </button>
+                  <button id="btn-overlay-fallback" class="btn btn-secondary" type="button">
+                    无摄像头降级模式
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 左上角实时手势状态 HUD -->
+            <aside id="corner-hud" class="corner-hud">
+              <div class="hud-row">
+                <span class="hud-badge" id="hud-mode-badge">IDLE</span>
+                <span class="hud-fps" id="hud-fps">-- FPS</span>
+              </div>
+              <div class="hud-state-line">
+                <span class="hud-label">当前状态</span>
+                <strong id="hud-state-name" class="hud-state-value">IDLE · 待机</strong>
+              </div>
+              <div class="hud-substate" id="hud-substate">等待手势输入...</div>
+              <div class="hud-progress-wrap">
+                <div class="hud-progress-meta">
+                  <span id="hud-pending-label">防抖确认 (300ms)</span>
+                  <span id="hud-pending-pct">0%</span>
+                </div>
+                <div class="hud-progress-track">
+                  <div id="hud-progress-bar" class="hud-progress-bar"></div>
+                </div>
+              </div>
+              <div class="hud-lock-row">
+                <span id="hud-lock-status" class="lock-pill unlocked">未锁定</span>
+                <span id="hud-hands-count" class="hands-pill">0 只手</span>
+              </div>
+            </aside>
+          </div>
+
+          <!-- 底部：5 种手势说明与快速模拟触发 -->
+          <div class="gesture-strip">
+            <button class="gesture-card" data-sim="SHUFFLE_FIST" type="button">
+              <span class="gesture-key">1</span>
+              <span class="gesture-icon">✊</span>
+              <div class="gesture-meta">
+                <strong>洗牌 · 单手攥拳</strong>
+                <span>高速旋转 + 星尘拖尾</span>
+              </div>
+            </button>
+            <button class="gesture-card" data-sim="SHUFFLE_PALMS" type="button">
+              <span class="gesture-key">2</span>
+              <span class="gesture-icon">🙌</span>
+              <div class="gesture-meta">
+                <strong>洗牌 · 双掌相对</strong>
+                <span>双掌间 3D 飞舞交错</span>
+              </div>
+            </button>
+            <button class="gesture-card" data-sim="SPREAD" type="button">
+              <span class="gesture-key">3</span>
+              <span class="gesture-icon">🖐️</span>
+              <div class="gesture-meta">
+                <strong>分牌 · 全掌张开</strong>
+                <span>展开半圆形悬浮牌阵</span>
+              </div>
+            </button>
+            <button class="gesture-card" data-sim="SELECT_DRAG" type="button">
+              <span class="gesture-key">4</span>
+              <span class="gesture-icon">🤞</span>
+              <div class="gesture-meta">
+                <strong>滑牌/控牌 · 并拢双指</strong>
+                <span>滑动选牌 + 隔空跟随</span>
+              </div>
+            </button>
+            <button class="gesture-card" data-sim="INTERPRET" type="button">
+              <span class="gesture-key">5</span>
+              <span class="gesture-icon">✌️</span>
+              <div class="gesture-meta">
+                <strong>解读 · 比耶 V 字</strong>
+                <span>3D 翻转 + 光爆解读</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 右侧：可折叠调试遥测面板 -->
+        <aside id="debug-panel" class="debug-panel">
+          <div class="panel-section">
+            <h3>状态机遥测 (FSM Telemetry)</h3>
+            <div class="metric-grid">
+              <div class="metric-item">
+                <span class="metric-label">稳定状态</span>
+                <span id="dbg-current-state" class="metric-value accent">IDLE</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">原始候选手势</span>
+                <span id="dbg-raw-gesture" class="metric-value">NONE</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">防抖计时</span>
+                <span id="dbg-debounce-ms" class="metric-value">0 / 300 ms</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">状态锁定</span>
+                <span id="dbg-lock-info" class="metric-value">OFF</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <h3>手部几何特征 (Landmarks)</h3>
+            <div class="metric-grid">
+              <div class="metric-item">
+                <span class="metric-label">检测手数</span>
+                <span id="dbg-hand-count" class="metric-value">0</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">双掌间距</span>
+                <span id="dbg-palm-dist" class="metric-value">--</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">手部移动速度</span>
+                <span id="dbg-velocity" class="metric-value">0.000</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">食/中指张角比</span>
+                <span id="dbg-v-spread" class="metric-value">--</span>
+              </div>
+              <div class="metric-item full">
+                <span class="metric-label">控牌中点坐标 (NDC)</span>
+                <span id="dbg-pointer-pos" class="metric-value">x: --, y: --</span>
+              </div>
+              <div class="metric-item full">
+                <span class="metric-label">五指伸展状态 [拇, 食, 中, 无, 小]</span>
+                <span id="dbg-fingers" class="metric-value">[ - , - , - , - , - ]</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-section log-section">
+            <div class="log-header">
+              <h3>状态切换日志</h3>
+              <button id="btn-clear-log" class="btn-link" type="button">清空</button>
+            </div>
+            <ul id="fsm-log-list" class="log-list"></ul>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
