@@ -196,7 +196,16 @@ export class TarotDeck3D {
   /**
    * Frame update for all 22 cards.
    */
-  update(dt, elapsed, analysis, fsmState, fsmSubMode, magicParticles, pendingState = null) {
+  update(
+    dt,
+    elapsed,
+    analysis,
+    fsmState,
+    fsmSubMode,
+    magicParticles,
+    pendingState = null,
+    isPortrait = false
+  ) {
     this.state = fsmState;
     this.subMode = fsmSubMode || SHUFFLE_SUBMODE.NONE;
 
@@ -341,17 +350,17 @@ export class TarotDeck3D {
           }
         }
       } else if (this.state === GESTURE_STATE.SPREAD) {
-        // Smooth 3D semi-circular suspended fan arc
+        // Smooth 3D semi-circular suspended fan arc (tighter horizontal radius on mobile portrait)
         const norm = (slot / (count - 1)) * 2 - 1; // -1 .. +1
-        const arcAngle = norm * 1.15; // radians (~ ±66°)
-        const arcRadius = 4.6;
+        const arcAngle = norm * (isPortrait ? 0.92 : 1.15);
+        const arcRadius = isPortrait ? 3.5 : 4.6;
         const x = Math.sin(arcAngle) * arcRadius;
-        const z = Math.cos(arcAngle) * arcRadius - 4.1;
+        const z = Math.cos(arcAngle) * arcRadius - (isPortrait ? 3.2 : 4.1);
         const y = -Math.abs(norm) * 0.45 + Math.sin(elapsed * 2.1 + slot * 0.35) * 0.08;
 
         card.targetPos.set(x, y, z);
         card.targetRot.set(0.06, -arcAngle * 0.85, -norm * 0.14);
-        card.targetScale = 0.94;
+        card.targetScale = isPortrait ? 0.86 : 0.94;
         edgeGlow = 0.48 + Math.sin(elapsed * 2.6 + slot * 0.3) * 0.25;
       } else if (this.state === GESTURE_STATE.SELECT_DRAG) {
         const isGrabbed = slot === this.grabbedSlot;
@@ -393,15 +402,17 @@ export class TarotDeck3D {
 
         if (isRevealed) {
           lerpSpeed = 5.5;
-          const floatY = 0.18 + Math.sin(elapsed * 2.2) * 0.07;
-          card.targetPos.set(0, floatY, 2.55);
+          // On portrait phones, lift the revealed card into the upper half above the bottom reading sheet
+          const baseY = isPortrait ? 1.35 : 0.18;
+          const floatY = baseY + Math.sin(elapsed * 2.2) * 0.07;
+          card.targetPos.set(0, floatY, isPortrait ? 2.1 : 2.55);
           // Flip Y to PI to reveal front face; rotate Z by PI if reversed (逆位)
           card.targetRot.set(
             Math.sin(elapsed * 1.4) * 0.05,
             Math.PI + Math.sin(elapsed * 0.9) * 0.1,
             this.isRevealedReversed ? Math.PI : 0
           );
-          card.targetScale = 1.28;
+          card.targetScale = isPortrait ? 1.12 : 1.28;
           edgeGlow = 2.0 + Math.sin(elapsed * 4) * 0.35;
         } else {
           // Dimmed background ring for other cards

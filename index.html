@@ -91,15 +91,26 @@
               </div>
             </aside>
 
-            <!-- 启动引导 / 加载 / 错误覆盖层 -->
+            <!-- 启动引导 / 加载进度 / 错误覆盖层 -->
             <div id="stage-overlay" class="stage-overlay">
               <div class="overlay-card">
                 <div class="sigil-ring">✧</div>
                 <h2 id="overlay-title">开启 3D 手势塔罗占卜</h2>
                 <p id="overlay-message">
-                  启动摄像头以双手隔空洗牌、分牌、控牌与翻牌解读；或直接进入「鼠标/触控降级模式」体验完整 3D 交互。
+                  启动摄像头以双手隔空洗牌、分牌、控牌与翻牌解读；或直接进入「无摄像头降级模式」体验完整 3D 交互。
                 </p>
-                <div class="overlay-actions">
+                <!-- 首次加载进度条 -->
+                <div id="loading-progress-wrap" class="loading-progress-wrap hidden">
+                  <div class="loading-progress-meta">
+                    <span id="loading-step-text">正在初始化...</span>
+                    <strong id="loading-percent">0%</strong>
+                  </div>
+                  <div class="loading-progress-track">
+                    <div id="loading-progress-bar" class="loading-progress-bar"></div>
+                  </div>
+                  <p class="loading-tip">首次启动需下载约 7MB 手势 AI 模型，后续访问将自动缓存秒开</p>
+                </div>
+                <div id="overlay-actions" class="overlay-actions">
                   <button id="btn-overlay-camera" class="btn btn-primary" type="button">
                     启动摄像头
                   </button>
@@ -143,7 +154,8 @@
               <span class="gesture-key">1</span>
               <span class="gesture-icon">✊</span>
               <div class="gesture-meta">
-                <strong>洗牌 · 单手攥拳</strong>
+                <strong class="label-desktop">洗牌 · 单手攥拳</strong>
+                <strong class="label-mobile">攥拳洗牌</strong>
                 <span>高速旋转 + 星尘拖尾</span>
               </div>
             </button>
@@ -151,7 +163,8 @@
               <span class="gesture-key">2</span>
               <span class="gesture-icon">🙌</span>
               <div class="gesture-meta">
-                <strong>洗牌 · 双掌相对</strong>
+                <strong class="label-desktop">洗牌 · 双掌相对</strong>
+                <strong class="label-mobile">双掌飞牌</strong>
                 <span>双掌间 3D 飞舞交错</span>
               </div>
             </button>
@@ -159,7 +172,8 @@
               <span class="gesture-key">3</span>
               <span class="gesture-icon">🖐️</span>
               <div class="gesture-meta">
-                <strong>分牌 · 全掌张开</strong>
+                <strong class="label-desktop">分牌 · 全掌张开</strong>
+                <strong class="label-mobile">扇形分牌</strong>
                 <span>展开半圆形悬浮牌阵</span>
               </div>
             </button>
@@ -167,7 +181,8 @@
               <span class="gesture-key">4</span>
               <span class="gesture-icon">🤞</span>
               <div class="gesture-meta">
-                <strong>滑牌/控牌 · 并拢双指</strong>
+                <strong class="label-desktop">滑牌/控牌 · 并拢双指</strong>
+                <strong class="label-mobile">双指控牌</strong>
                 <span>滑动选牌 + 隔空跟随</span>
               </div>
             </button>
@@ -175,7 +190,8 @@
               <span class="gesture-key">5</span>
               <span class="gesture-icon">✌️</span>
               <div class="gesture-meta">
-                <strong>解读 · 比耶 V 字</strong>
+                <strong class="label-desktop">解读 · 比耶 V 字</strong>
+                <strong class="label-mobile">比耶解读</strong>
                 <span>3D 翻转 + 光爆解读</span>
               </div>
             </button>

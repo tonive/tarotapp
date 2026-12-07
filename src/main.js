@@ -17,6 +17,11 @@ const fallbackReticleEl = document.getElementById('fallback-reticle');
 const overlayEl = document.getElementById('stage-overlay');
 const overlayTitleEl = document.getElementById('overlay-title');
 const overlayMessageEl = document.getElementById('overlay-message');
+const overlayActionsEl = document.getElementById('overlay-actions');
+const loadingWrapEl = document.getElementById('loading-progress-wrap');
+const loadingStepTextEl = document.getElementById('loading-step-text');
+const loadingPercentEl = document.getElementById('loading-percent');
+const loadingProgressBarEl = document.getElementById('loading-progress-bar');
 
 // Reading preview panel elements
 const readingPanelEl = document.getElementById('reading-panel');
@@ -107,38 +112,81 @@ fsm.onChange((event) => {
   }
 });
 
-function showOverlay(title, message) {
+let loadingPct = 0;
+let loadingCap = 0;
+let loadingTimerId = 0;
+
+function stopLoadingProgress() {
+  if (loadingTimerId) {
+    clearInterval(loadingTimerId);
+    loadingTimerId = 0;
+  }
+  loadingWrapEl.classList.add('hidden');
+  overlayActionsEl.classList.remove('hidden');
+}
+
+function setLoadingProgress(stepText, pct, trickleCap = pct) {
+  loadingWrapEl.classList.remove('hidden');
+  overlayActionsEl.classList.add('hidden');
+  loadingPct = Math.max(loadingPct, pct);
+  loadingCap = Math.max(loadingPct, trickleCap);
+  loadingStepTextEl.textContent = stepText;
+  loadingPercentEl.textContent = `${Math.round(loadingPct)}%`;
+  loadingProgressBarEl.style.width = `${loadingPct}%`;
+
+  if (!loadingTimerId) {
+    loadingTimerId = window.setInterval(() => {
+      if (loadingPct < loadingCap) {
+        loadingPct = Math.min(loadingCap, loadingPct + (loadingCap - loadingPct) * 0.08 + 0.4);
+        loadingPercentEl.textContent = `${Math.round(loadingPct)}%`;
+        loadingProgressBarEl.style.width = `${loadingPct}%`;
+      }
+    }, 120);
+  }
+}
+
+function showOverlay(title, message, isLoading = false) {
   overlayTitleEl.textContent = title;
   overlayMessageEl.textContent = message;
   overlayEl.classList.remove('hidden');
+  if (!isLoading) {
+    stopLoadingProgress();
+  }
 }
 
 function hideOverlay() {
+  stopLoadingProgress();
   overlayEl.classList.add('hidden');
 }
 
 async function startCameraMode() {
   if (isStartingCamera) return;
   isStartingCamera = true;
+  loadingPct = 0;
 
   try {
     fallback.setEnabled(false);
     fallbackStageEl.classList.add('hidden');
-    showOverlay('正在启动摄像头...', '请在浏览器弹窗中允许摄像头权限。');
+    showOverlay('正在启动手势感知', '首次加载将自动缓存 AI 模型，请稍候...', true);
+    setLoadingProgress('正在请求摄像头权限...', 12, 26);
 
     await camera.start();
-    showOverlay('正在初始化 MediaPipe...', '首次加载双手追踪模型可能需要几秒钟，请稍候...');
+    setLoadingProgress('摄像头已就绪，正在加载视觉引擎...', 30, 56);
 
-    await tracker.init((statusText) => {
-      overlayMessageEl.textContent = statusText;
+    await tracker.init((statusText, pct = 60) => {
+      const nextCap = pct >= 100 ? 100 : pct >= 60 ? 94 : 58;
+      setLoadingProgress(statusText, pct, nextCap);
     });
+
+    setLoadingProgress('准备就绪，即将进入星空牌阵...', 100, 100);
+    await new Promise((r) => setTimeout(r, 220));
 
     mode = 'CAMERA';
     recognizer.reset();
     pipEl.classList.remove('hidden');
     hideOverlay();
     btnToggleCamera.textContent = '关闭摄像头';
-    btnToggleFallback.textContent = '鼠标/触控降级模式';
+    btnToggleFallback.textContent = '降级模式';
     hud.setModeBadge(`CAM · ${tracker.delegate}`);
   } catch (err) {
     console.error('[App] Camera startup error:', err);
@@ -146,7 +194,7 @@ async function startCameraMode() {
     pipEl.classList.add('hidden');
     mode = 'IDLE';
     btnToggleCamera.textContent = '启动摄像头';
-    showOverlay('摄像头启动失败', err.message || '请检查权限设置或切换降级模式。');
+    showOverlay('摄像头启动失败', err.message || '请检查权限设置或切换降级模式。', false);
     hud.setModeBadge('ERROR');
   } finally {
     isStartingCamera = false;

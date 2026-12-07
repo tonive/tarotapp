@@ -20,25 +20,26 @@ export class HandTracker {
   /**
    * Initialize MediaPipe WASM and HandLandmarker model.
    * Falls back from GPU to CPU delegate automatically if needed.
-   * @param {(statusText: string) => void} [onStatus]
+   * @param {(statusText: string, progress?: number) => void} [onStatus]
    */
   async init(onStatus) {
     if (this.isReady && this.landmarker) return;
 
-    onStatus?.('正在加载 MediaPipe Vision WASM 运行时...');
+    onStatus?.('正在加载 MediaPipe Vision 运行时 (WASM)...', 32);
     const vision = await FilesetResolver.forVisionTasks(WASM_CDN_URL);
 
-    onStatus?.('正在加载双手追踪模型 (HandLandmarker)...');
+    onStatus?.('正在下载双手追踪 AI 模型...', 60);
     try {
       this.landmarker = await this.#createLandmarker(vision, 'GPU');
       this.delegate = 'GPU';
     } catch (gpuError) {
       console.warn('[HandTracker] GPU delegate failed, falling back to CPU:', gpuError);
-      onStatus?.('GPU 加速不可用，正在切换 CPU 模式...');
+      onStatus?.('GPU 加速不可用，正在切换 CPU 模式...', 80);
       this.landmarker = await this.#createLandmarker(vision, 'CPU');
       this.delegate = 'CPU';
     }
 
+    onStatus?.('手势引擎已就绪！', 100);
     this.isReady = true;
   }
 

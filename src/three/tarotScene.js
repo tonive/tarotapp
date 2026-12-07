@@ -32,11 +32,12 @@ export class TarotScene {
     this.scene.background = new THREE.Color('#04050e');
     this.scene.fog = new THREE.FogExp2('#050612', 0.042);
 
-    // Camera (adapts FOV slightly on narrow portrait screens)
+    // Camera (portrait-aware FOV and distance so full 22-card fan never clips on phones)
     const aspect = width / height;
-    const fov = aspect < 0.85 ? 58 : 46;
+    this.isPortrait = aspect < 0.92;
+    const fov = this.isPortrait ? 56 : 46;
     this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 100);
-    this.camera.position.set(0, 0.25, aspect < 0.85 ? 8.6 : 7.4);
+    this.camera.position.set(0, 0.2, aspect < 0.72 ? 10.6 : this.isPortrait ? 9.4 : 7.4);
 
     // Renderer (adaptive DPR cap to save GPU fill-rate on high-DPI mobile screens)
     this.renderer = new THREE.WebGLRenderer({
@@ -104,10 +105,11 @@ export class TarotScene {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
     const aspect = width / height;
+    this.isPortrait = aspect < 0.92;
 
     this.camera.aspect = aspect;
-    this.camera.fov = aspect < 0.85 ? 58 : 46;
-    this.camera.position.z = aspect < 0.85 ? 8.6 : 7.4;
+    this.camera.fov = this.isPortrait ? 56 : 46;
+    this.camera.position.z = aspect < 0.72 ? 10.6 : this.isPortrait ? 9.4 : 7.4;
     this.camera.updateProjectionMatrix();
 
     const bloomScale = this.isLowPower ? 0.5 : 0.75;
@@ -137,7 +139,8 @@ export class TarotScene {
       fsmState,
       fsmSubMode,
       this.magicParticles,
-      pendingState
+      pendingState,
+      this.isPortrait
     );
 
     this.composer.render();
